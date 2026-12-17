@@ -3,6 +3,8 @@ APPROVED | 2026-01-13
 
 # net-revenue-daily
 
+**English** · [Русский](plan.ru.md)
+
 Tracker: none. This is an invented example that shows the level of detail, not a real project.
 
 ## Goal

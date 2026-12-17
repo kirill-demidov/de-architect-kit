@@ -1,119 +1,121 @@
-# de-architect: как вести задачи по данным с Claude Code
+# de-architect: running data tasks with Claude Code
 
-Набор инструкций для Claude Code, который превращает задачу «сделай витрину» в управляемый процесс: сначала план, потом код, потом независимая проверка чисел, и только потом публикация. Он не привязан к хранилищу: BigQuery, Snowflake, Databricks, Redshift, ClickHouse или PostgreSQL описываются в одном файле-профиле.
+**English** · [Русский](README.ru.md)
 
-## Идея за минуту
+A set of instructions for Claude Code that turns "build me a mart" into a controlled process: first a plan, then code, then an independent check of the numbers, and only then publication. It is not tied to a warehouse: BigQuery, Snowflake, Databricks, Redshift, ClickHouse or PostgreSQL are described in one profile file.
 
-Агент пишет SQL быстро и уверенно, в том числе неправильный. Поэтому процесс держится на четырёх правилах:
+## The idea in a minute
 
-1. **Без утверждённого плана код не пишется.** В плане записаны определения метрик, зерно таблицы, ключ, дедупликация и числа, которые должны сойтись.
-2. **Проверяет не тот, кто делал.** Отдельный агент пересчитывает каждое число по своим запросам. Он видит план и отчёт, но не видит переписку.
-3. **Проверяющий ничего не чинит.** Он только сообщает PASS или FAIL с доказательствами.
-4. **Сливает код и выдаёт доступы человек.**
+An agent writes SQL quickly and confidently, including wrong SQL. So the process rests on four rules:
+
+1. **No code without an approved plan.** The plan holds the metric definitions, the grain of the table, the key, the deduplication rule and the numbers that must match.
+2. **The one who built it does not check it.** A separate agent recomputes every number with its own queries. It sees the plan and the report, but not the conversation.
+3. **The checker fixes nothing.** It only reports PASS or FAIL with evidence.
+4. **A human merges the code and grants access.**
 
 ```
-задача ─► /de-architect ─► план ─► ВЫ утверждаете ─► de-build ─► de-validator ─► de-reviewer ─► ВЫ сливаете
-              ▲                                          ▲            │ FAIL
-              │                                          └────────────┘
-         de-oncall ◄── алерт или странное число
+task ─► /de-architect ─► plan ─► YOU approve ─► de-build ─► de-validator ─► de-reviewer ─► YOU merge
+             ▲                                     ▲            │ FAIL
+             │                                     └────────────┘
+        de-oncall ◄── an alert or a strange number
 ```
 
-## Установка
+## Installation
 
-Набор один и тот же для Mac и для PC, отличаются только команды. Нужны:
+The kit is the same for Mac and PC; only the commands differ. You need:
 
 | | Mac | PC (Windows) |
 |---|---|---|
-| [Claude Code](https://claude.com/claude-code) | да | да |
-| Git | да | [Git for Windows](https://git-scm.com/download/win): с ним идёт Git Bash, через который агенты запускают команды |
-| Python 3.12 | для портала и проверки SQL | то же; при установке отметьте «Add python.exe to PATH» |
-| Docker | по желанию, для проверки портала | по желанию, Docker Desktop |
+| [Claude Code](https://claude.com/claude-code) | yes | yes |
+| Git | yes | [Git for Windows](https://git-scm.com/download/win): it includes Git Bash, which the agents use to run commands |
+| Python 3.12 | for the portal and the SQL check | the same; tick "Add python.exe to PATH" during setup |
+| Docker | optional, to check the portal | optional, Docker Desktop |
 
-Распакуйте архив, откройте терминал в папке `de-architect-kit` и укажите свой репозиторий с моделями или сервисами.
+Unpack the archive, open a terminal in the `de-architect-kit` folder, and give the path to your repository with models or services.
 
 **Mac** (Terminal)
 
 ```bash
-bash install.sh /Users/имя/путь/к/репозиторию
+bash install.sh /Users/name/path/to/repository
 ```
 
 **PC** (PowerShell)
 
 ```powershell
-.\install.cmd "C:\путь\к\репозиторию"
+.\install.cmd "C:\path\to\repository"
 ```
 
-На Mac папка `.claude` в Finder скрыта. Показать её: `Cmd + Shift + .`
+On a Mac, Finder hides the `.claude` folder. To show it, press `Cmd + Shift + .`
 
-Скрипт копирует файлы в `.claude/` и не перезаписывает ваши: если файл с таким именем отличается, он остановится и назовёт его. Заменить всё равно: добавьте `--force` на Mac или `-Force` на PC.
+The script copies files into `.claude/` and does not overwrite yours: if a file with the same name differs, it stops and names it. To replace it anyway, add `--force` on a Mac or `-Force` on a PC.
 
-### Заполните профиль
+### Fill in the profile
 
-Откройте Claude Code в репозитории и напишите:
+Open Claude Code in the repository and write:
 
-> Заполни `.claude/de-profile.md`. Сначала найди ответы в репозитории, остальное спроси у меня.
+> Fill in `.claude/de-profile.md`. Look for the answers in the repository first, and ask me for the rest.
 
-Профиль — единственное место, где упомянуты ваша платформа, команды, лимиты, большие таблицы и портал. При смене хранилища меняется только он. Если переходите на платформу, которой нет в `de-warehouse-standards/references/platforms.md`, в конце того файла есть шесть вопросов, на которые нужно ответить.
+The profile is the only place that names your platform, commands, limits, large tables and portal. When you change the warehouse, only this file changes. If your platform is not in `de-warehouse-standards/references/platforms.md`, the end of that file has six questions to answer.
 
-Три поля важнее остальных:
+Three fields matter most:
 
-- **Read-only identity** — учётная запись только с правом `SELECT`. Запрет в тексте инструкции агент может нарушить, запрет в правах базы — нет.
-- **Large tables** — таблицы, которые нельзя читать без фильтра, и колонка для фильтра.
-- **Cap** — предел стоимости или времени одного запроса.
+- **Read-only identity** — an account that can only `SELECT`. An agent can break a rule written in an instruction; it cannot break a rule in the database permissions.
+- **Large tables** — tables that must not be read without a filter, and the column to filter by.
+- **Cap** — the limit on the cost or time of one query.
 
-## Первая задача
+## Your first task
 
-**1. Поставьте задачу.**
+**1. Describe the task.**
 
-> /de-architect Нужна витрина чистой выручки по магазинам и дням, чтобы менеджеры утром видели, где просадка.
+> /de-architect I need a mart of net revenue by store and day, so that managers see every morning where it dropped.
 
-Claude изучит источники и задаст вопросы: что считается выручкой, какое зерно, досылает ли источник старые данные, с каким числом сверять. Отвечайте по существу — здесь решается большая часть качества.
+Claude studies the sources and asks questions: what counts as revenue, what the grain is, whether the source resends old data, which number to compare with. Answer carefully: most of the quality is decided here.
 
-**2. Прочитайте план.** Он появится в `plans/<задача>/plan.md`. Пример хорошего плана: `examples/plan.md`. Прежде чем утверждать, проверьте:
+**2. Read the plan.** It appears in `plans/<task>/plan.md`. An example of a good plan is `examples/plan.md`. Before you approve, check that:
 
-- [ ] определения метрик совпадают с тем, как их понимает бизнес;
-- [ ] понятно, что такое одна строка таблицы;
-- [ ] для каждого важного числа названо, с чем его сверят и какое расхождение допустимо;
-- [ ] сказано, что будет с опоздавшими и исправленными данными;
-- [ ] указаны стоимость и способ отката.
+- [ ] the metric definitions match how the business understands them;
+- [ ] it is clear what one row of the table is;
+- [ ] every important number has a reference and an acceptable difference;
+- [ ] the plan says what happens to late and corrected data;
+- [ ] the cost and the way to roll back are stated.
 
-**3. Утвердите словами:** «План утверждаю, начинай». Ответ «нормально, но поменяй X» утверждением не считается.
+**3. Approve in words:** "The plan is approved, start." The answer "fine, but change X" does not count as approval.
 
-**4. Дождитесь проверки.** `de-validator` вернёт таблицу: утверждение → как проверено → факт. Отдельно смотрите список UNVERIFIED: это то, что доказать не удалось.
+**4. Wait for the check.** `de-validator` returns a table: claim → how it was checked → fact. Look at the UNVERIFIED list separately: these are the things that could not be proved.
 
-**5. Перед слиянием** запустите полную проверку:
+**5. Before the merge,** run the full check:
 
 > /de-gate
 
-**6. Слейте сами.**
+**6. Merge it yourself.**
 
-## Что говорить в других случаях
+## What to say in other cases
 
-| Ситуация | Запрос |
+| Situation | Request |
 |---|---|
-| Разовый вопрос к данным | «Сколько клиентов сделали повторный заказ в ноябре?» — сработает `de-adhoc-report` |
-| Упал тест или пришёл алерт | «Запусти агента de-oncall: …текст алерта…» |
-| Проверить чужой отчёт | «Запусти de-validator на числах отчёта X» |
-| Проверить, не забыли ли вторую половину правки | «Запусти asymmetry-hunter на main..HEAD» |
-| Проверить, не врут ли описания и комментарии | «Запусти claims-auditor на этом документе» |
-| Создать портал | «/de-architect Хочу BI-портал для 10 отчётов, команда такая-то» |
-| Добавить отчёт на портал | «/de-dashboard-publish» и описание отчёта |
+| A one-off question | "How many customers made a repeat order in November?" — `de-adhoc-report` takes it |
+| A test failed or an alert arrived | "Run the de-oncall agent: …alert text…" |
+| Check someone else's report | "Run de-validator on the numbers of report X" |
+| Check that the second half of a fix was not forgotten | "Run asymmetry-hunter on main..HEAD" |
+| Check that descriptions and comments are true | "Run claims-auditor on this document" |
+| Create a portal | "/de-architect I want a BI portal for 10 reports, our team is …" |
+| Add a report to the portal | "/de-dashboard-publish" and the description of the report |
 
-Мелкую правку, которая не меняет числа (опечатка, подпись), можно делать без полного цикла. Если меняется число, ключ, источник или доступ — только через план.
+A small edit that does not change numbers, such as a typo or a label, does not need the full cycle. If a number, a key, a source or access changes, it goes through a plan.
 
-## BI-портал
+## The BI portal
 
-Портал — это один адрес, где лежат все отчёты, с одним входом и одной политикой доступа. Правила описаны в `de-bi-portal`.
+A portal is one address for all reports, with one login and one access policy. The rules are in `de-bi-portal`.
 
-**Сначала решите, нужен ли свой.** Если отчёты — это графики над витринами и их собирают аналитики, берите готовый Metabase, Superset, Looker или Power BI. Раздел 8 скила показывает, как перенести туда те же правила. Свой портал оправдан, когда отчётам нужна нестандартная логика, когда рядом живут инструменты и разборы, или когда отчёты пишет агент в виде кода.
+**First decide whether you need your own.** If reports are charts over marts and analysts build them, take a ready-made Metabase, Superset, Looker or Power BI. Section 8 of the skill shows how to apply the same rules there. Your own portal pays off when reports need custom logic, when tools and write-ups live next to them, or when an agent writes the reports as code.
 
-**Если нужен свой**, возьмите `portal-starter/`. Это маленький рабочий портал с примером живого отчёта и статического разбора:
+**If you need your own,** take `portal-starter/`. It is a small working portal with one live report and one static write-up as examples:
 
 **Mac**
 
 ```bash
-cp -R portal-starter /путь/к/репозиторию/portal
-cd /путь/к/репозиторию/portal
+cp -R portal-starter /path/to/repository/portal
+cd /path/to/repository/portal
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
 python dev_server.py          # http://127.0.0.1:8080
@@ -122,62 +124,62 @@ python dev_server.py          # http://127.0.0.1:8080
 **PC** (PowerShell)
 
 ```powershell
-Copy-Item -Recurse portal-starter C:\путь\к\репозиторию\portal
-cd C:\путь\к\репозиторию\portal
+Copy-Item -Recurse portal-starter C:\path\to\repository\portal
+cd C:\path\to\repository\portal
 py -m venv .venv
 .venv\Scripts\python -m pip install -r requirements-dev.txt
 .venv\Scripts\python dev_server.py          # http://127.0.0.1:8080
 ```
 
-Путь отчёта на портал:
+How a report gets onto the portal:
 
-1. **Описание:** на какой вопрос отвечает, для кого, из какой витрины, кто владелец.
-2. **Витрина.** Отчёт читает готовую таблицу. Если её нет, сначала она, через `/de-architect`.
-3. **Код** и запись в `registry.json`: карточка в каталоге появится сама.
-4. **Доступ.** Новый отчёт закрыт для всех, кроме самой узкой группы. Кому открыть, решает владелец данных, а не агент.
-5. **Проверка:** тесты, запуск в контейнере, сверка числа на странице с витриной.
-6. **Публикация** человеком, затем проверка под двумя людьми: с доступом и без.
+1. **Description:** which question it answers, for whom, from which mart, who owns it.
+2. **Mart.** A report reads a ready table. If there is none, the mart comes first, through `/de-architect`.
+3. **Code** and an entry in `registry.json`: the card appears in the catalog by itself.
+4. **Access.** A new report is closed to everyone except the narrowest group. The data owner decides who may open it, not the agent.
+5. **Check:** tests, a container start, and one number on the page compared with the mart.
+6. **Publication** by a human, then a check as two people: one with access and one without.
 
-Перед реальным запуском поставьте перед порталом прокси с входом и подключите свою службу групп. Что именно заменить, написано в `portal-starter/README.md`.
+Before real use, put a login proxy in front of the portal and connect your own group service. `portal-starter/README.md` says exactly what to replace.
 
-## Что внутри
+## What is inside
 
-| Скил | Зачем |
+| Skill | Purpose |
 |---|---|
-| `de-architect` | точка входа: вопросы, план, утверждение, ворота |
-| `de-build` | реализация утверждённого плана и документация |
-| `de-validate` | независимая проверка чисел |
-| `de-review` | проверка кода по стандартам |
-| `de-oncall` | разбор алертов |
-| `de-adhoc-report` | разовые вопросы, только чтение |
-| `de-warehouse-standards` | стоимость, имена, слои, история; таблица соответствий по платформам |
-| `de-sql-models` | инкрементальные модели, тесты, алерты; соответствия dbt, Dataform, SQLMesh |
-| `de-python-service` | загрузчики и сервисы |
-| `de-ci-cd` | доставка и порядок выкладки |
-| `de-bi-portal` | устройство портала и подключение отчётов |
-| `de-dashboard-publish` | ведение отчёта до публикации |
-| `de-dashboard-ui` | единый вид отчётов, готовые CSS и JS |
+| `de-architect` | entry point: questions, plan, approval, gates |
+| `de-build` | building the approved plan, and documentation |
+| `de-validate` | independent check of the numbers |
+| `de-review` | check of the code against the standards |
+| `de-oncall` | alert triage |
+| `de-adhoc-report` | one-off questions, read-only |
+| `de-warehouse-standards` | cost, names, layers, history; a translation table for platforms |
+| `de-sql-models` | incremental models, tests, alerts; a translation table for dbt, Dataform and SQLMesh |
+| `de-python-service` | loaders and services |
+| `de-ci-cd` | delivery and deploy order |
+| `de-bi-portal` | how the portal works and how to add reports |
+| `de-dashboard-publish` | taking a report to publication |
+| `de-dashboard-ui` | one look for all reports, with ready CSS and JS |
 
-| Агент | Зачем |
+| Agent | Purpose |
 |---|---|
-| `de-validator` | пересчитывает числа |
-| `de-reviewer` | проверяет стандарты |
-| `de-oncall` | разбирает алерт |
-| `asymmetry-hunter` | ищет правило, применённое только к одной половине |
-| `claims-auditor` | сверяет тексты с кодом и данными |
+| `de-validator` | recomputes the numbers |
+| `de-reviewer` | checks the standards |
+| `de-oncall` | investigates an alert |
+| `asymmetry-hunter` | looks for a rule applied to only one half |
+| `claims-auditor` | compares texts with code and data |
 
-Тексты скилов на английском: их читает модель, а термины совпадают с кодом. Отвечать Claude будет на вашем языке.
+The skills are written in English: the model reads them, and the terms match the code. Claude answers in your language.
 
-Чтобы попробовать без установки или в другом инструменте, дайте модели нужный `SKILL.md` и заполненный профиль как обычный текст. Агенты и `/de-gate` работают только в Claude Code; в другом инструменте откройте для проверки новый чат и передайте туда только план и отчёт.
+To try the kit without installing it, or in another tool, give the model the `SKILL.md` you need and the filled profile as plain text. The agents and `/de-gate` work only in Claude Code. In another tool, open a new chat for the check and pass only the plan and the report.
 
-## Ограничения
+## Limits
 
-- **Агенты-проверяющие могут запускать команды.** Инструкция запрещает им писать, но настоящая защита — учётная запись только для чтения. Пример запретов для Claude Code лежит в `settings.example.json`; перенесите нужное в свой `settings.json`.
-- **`sql_guard.py` ловит ошибки, а не злой умысел.** Он отклоняет всё, кроме одного `SELECT`, но не видит, что делает вызванная функция.
-- **Проверка не знает бизнеса.** Она докажет, что число посчитано по определению. Что определение верное, решаете вы.
-- **Пороги в стандартах — стартовые.** Замените их своими после первых недель.
-- **Синтаксис платформ меняется.** Таблицы соответствий сверяйте с документацией своей версии.
+- **The checking agents can run commands.** The instructions forbid them to write, but the real protection is a read-only account. `settings.example.json` has examples of deny rules for Claude Code; copy what you need into your `settings.json`.
+- **`sql_guard.py` catches mistakes, not malice.** It refuses everything except one `SELECT`, but it does not see what a called function does.
+- **The check does not know the business.** It proves that a number was computed by its definition. Whether the definition is right is your decision.
+- **The thresholds in the standards are starting points.** Replace them with your own after the first weeks.
+- **Platform syntax changes.** Compare the translation tables with the documentation of your version.
 
-## Как развивать
+## How to develop it
 
-После каждой нетривиальной ошибки добавьте в стандарт три строки: проблема → причина → решение. Только то, что пригодится в другой задаче. Частности остаются в описании конкретного процесса. Так набор становится вашим.
+After every non-trivial mistake, add three lines to the standard: problem → cause → fix. Add only what will help in another task. Details of one process stay in its own description. This is how the kit becomes yours.

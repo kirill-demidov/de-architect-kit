@@ -1,17 +1,19 @@
-# Стартовый BI-портал
+# Starter BI portal
 
-Минимальный рабочий хост для отчётов: один вход, один каталог, доступ закрыт по умолчанию. Правила и порядок работы описаны в скиле `.claude/skills/de-bi-portal/SKILL.md`.
+**English** · [Русский](README.ru.md)
 
-## Запуск на своём компьютере
+A minimal working host for reports: one login, one catalog, access closed by default. The rules and the order of work are in the skill `.claude/skills/de-bi-portal/SKILL.md`.
 
-**Mac и Linux**
+## Run it on your computer
+
+**Mac and Linux**
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
 python -m pytest -q
 python dev_server.py                                  # http://127.0.0.1:8080
-DEV_USER=analyst@example.com python dev_server.py     # другой человек, другой каталог
+DEV_USER=analyst@example.com python dev_server.py     # another person, another catalog
 ```
 
 **Windows (PowerShell)**
@@ -21,41 +23,41 @@ py -m venv .venv
 .venv\Scripts\python -m pip install -r requirements-dev.txt
 .venv\Scripts\python -m pytest -q
 .venv\Scripts\python dev_server.py                     # http://127.0.0.1:8080
-$env:DEV_USER = "analyst@example.com"                  # другой человек, другой каталог
+$env:DEV_USER = "analyst@example.com"                  # another person, another catalog
 .venv\Scripts\python dev_server.py
 Remove-Item Env:DEV_USER
 ```
 
-`dev_server.py` подставляет выдуманного пользователя. Он слушает только ваш компьютер и не попадает в Docker-образ.
+`dev_server.py` signs in an invented user. It listens on your computer only and is not copied into the Docker image.
 
-## Что заменить своим
+## What to replace with your own
 
-| Где | Что |
+| Where | What |
 |---|---|
-| `portal_host/warehouse.py` | драйвер вашего хранилища вместо демо-базы SQLite |
-| `portal_host/access.py`, класс `GroupFile` | ваша служба каталогов: Entra ID, Google Groups, Okta, LDAP |
-| `access_policies.yaml`, `groups.yaml` | ваши уровни доступа |
-| `registry.json`, `dashboards/`, `reports/` | ваши отчёты вместо примеров |
+| `portal_host/warehouse.py` | your warehouse driver instead of the demo SQLite database |
+| `portal_host/access.py`, class `GroupFile` | your directory service: Entra ID, Google Groups, Okta, LDAP |
+| `access_policies.yaml`, `groups.yaml` | your access tiers |
+| `registry.json`, `dashboards/`, `reports/` | your reports instead of the examples |
 
-## Запуск в контейнере
+## Run it in a container
 
-Перед порталом должен стоять прокси, который проверяет вход и передаёт **подписанный** JWT. Без этих переменных портал не стартует:
+A proxy in front of the portal must check the login and pass a **signed** JWT. The portal does not start without the required variables:
 
-| Переменная | Что это |
+| Variable | Meaning |
 |---|---|
-| `AUTH_JWT_HEADER` | заголовок с токеном, например `Authorization`, `Cf-Access-Jwt-Assertion`, `X-Goog-IAP-JWT-Assertion` |
-| `AUTH_JWKS_URL` | адрес открытых ключей прокси |
-| `AUTH_JWT_AUDIENCE` | для кого выпущен токен |
-| `AUTH_JWT_ISSUER` | кто выпустил токен |
-| `AUTH_JWT_ALGORITHMS` | необязательно, по умолчанию `RS256,ES256` |
-| `AUTH_EMAIL_CLAIM` | необязательно, по умолчанию `email` |
-| `AUTH_LOGOUT_URL` | необязательно, адрес выхода |
+| `AUTH_JWT_HEADER` | the header with the token, for example `Authorization`, `Cf-Access-Jwt-Assertion`, `X-Goog-IAP-JWT-Assertion` |
+| `AUTH_JWKS_URL` | the address of the proxy's public keys |
+| `AUTH_JWT_AUDIENCE` | whom the token is issued for |
+| `AUTH_JWT_ISSUER` | who issued the token |
+| `AUTH_JWT_ALGORITHMS` | optional, `RS256,ES256` by default |
+| `AUTH_EMAIL_CLAIM` | optional, `email` by default |
+| `AUTH_LOGOUT_URL` | optional, the logout address |
 
-Балансировщик AWS (ALB) отдаёт ключи не в формате JWKS. Для него нужна своя функция получения ключа в `portal_host/auth.py`.
+The AWS load balancer (ALB) does not publish its keys as JWKS. It needs its own key function in `portal_host/auth.py`.
 
-## Ограничения
+## Limits
 
-- На Windows и Mac портал запускается только для разработки. Людям его открывайте из Linux-контейнера: Windows по-своему читает имена файлов, и правила доступа по адресу там не проверялись.
-- WebSocket-соединения портал закрывает: проверки доступа для них нет.
-- События `startup` и `lifespan` внутри отчётов не срабатывают. Клиентов создавайте при первом обращении.
-- Портал читает данные от своего имени, поэтому `access_policies.yaml` — единственная защита между человеком и данными отчёта.
+- On Windows and Mac the portal runs for development only. Open it to people from a Linux container: Windows reads file names in its own way, and the path access rules were not checked there.
+- The portal closes WebSocket connections: there is no access check for them.
+- `startup` and `lifespan` events inside reports do not fire. Create clients on first use.
+- The portal reads data with its own identity, so `access_policies.yaml` is the only protection between a person and the report's data.
