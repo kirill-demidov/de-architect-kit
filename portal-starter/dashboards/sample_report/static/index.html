@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Orders by store</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/assets/chrome.css">
+  <style>
+    .totals { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+    .totals .value { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .sw { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+  </style>
+</head>
+<body>
+  <div id="de-chrome"></div>
+  <main>
+    <p><a href="/" data-en="← All reports" data-ru="← Все отчёты"></a></p>
+    <h1 data-en="Orders by store" data-ru="Заказы по магазинам"></h1>
+    <p id="status" class="muted" role="status"></p>
+    <div id="totals" class="totals"></div>
+    <div class="card chart-wrap" id="wrap" hidden>
+      <svg id="chart" viewBox="0 0 900 320" role="img"></svg>
+      <div class="chart-tip"></div>
+    </div>
+  </main>
+  <script src="/assets/chrome.js"></script>
+  <script src="/assets/chart-tooltip.js"></script>
+  <script>
+    const COLORS = ['var(--link)', 'var(--ok)', 'var(--warn)'];
+    const el = id => document.getElementById(id);
+    let state = { kind: 'loading' };
+
+    function render() {
+      const { t } = DEChrome;
+      const status = el('status');
+      const ready = state.kind === 'data' && state.rows.length > 0;
+      status.classList.toggle('state-error', state.kind === 'error');
+      el('wrap').hidden = !ready;
+      el('totals').replaceChildren();
+      if (state.kind === 'loading') { status.textContent = t({ en: 'Loading…', ru: 'Загрузка…' }); return; }
+      if (state.kind === 'error') {
+        status.textContent = t({ en: 'The source is unavailable. Try again later.', ru: 'Источник недоступен. Попробуйте позже.' });
+        return;
+      }
+      if (!ready) { status.textContent = t({ en: 'No orders in this period.', ru: 'За этот период заказов нет.' }); return; }
+
+      const dates = [...new Set(state.rows.map(r => r.order_dt))];
+      const stores = [...new Set(state.rows.map(r => r.store_name))];
+      const value = new Map(state.rows.map(r => [`${r.order_dt}|${r.store_name}`, r.orders_cnt]));
+      const series = stores.map((store, i) => ({
+        label: store, color: COLORS[i % COLORS.length],
+        pts: dates.map(d => value.get(`${d}|${store}`) ?? null),
+      }));
+      status.textContent = `${dates[0]} – ${dates.at(-1)}, UTC · ` +
+        t({ en: 'data as of', ru: 'данные на' }) + ` ${state.data_as_of}`;
+
+      for (const s of series) {
+        const card = document.createElement('div'); card.className = 'card';
+        const name = document.createElement('div'); name.className = 'muted';
+        const dot = document.createElement('span'); dot.className = 'sw'; dot.style.background = s.color;
+        name.append(dot, s.label, ' · ', t({ en: 'orders', ru: 'заказов' }));
+        const total = document.createElement('div'); total.className = 'value';
+        total.textContent = s.pts.reduce((a, b) => a + (b ?? 0), 0).toLocaleString(DEChrome.language);
+        card.append(name, total); el('totals').append(card);
+      }
+      draw(dates, series);
+    }
+
+    function draw(dates, series) {
+      const svg = el('chart'), plot = { x: 48, y: 12, w: 840, h: 270 };
+      svg.setAttribute('aria-label', DEChrome.t({ en: 'Daily orders by store', ru: 'Заказы по дням и магазинам' }));
+      const max = Math.max(1, ...series.flatMap(s => s.pts.filter(v => v !== null)));
+      const X = i => plot.x + (dates.length > 1 ? i * plot.w / (dates.length - 1) : plot.w / 2);
+      const Y = v => plot.y + plot.h - v / max * plot.h;
+      const make = (tag, attributes, text) => {
+        const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        for (const [k, v] of Object.entries(attributes)) node.setAttribute(k, v);
+        if (text !== undefined) node.textContent = text;
+        svg.append(node);
+      };
+      svg.replaceChildren();
+      for (const share of [0, 0.5, 1]) {
+        const y = Y(max * share);
+        make('line', { x1: plot.x, x2: plot.x + plot.w, y1: y, y2: y, stroke: 'var(--line)' });
+        make('text', { x: plot.x - 8, y: y + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--mut)' }, Math.round(max * share));
+      }
+      make('text', { x: plot.x, y: 306, 'font-size': 12, fill: 'var(--mut)' }, dates[0]);
+      make('text', { x: plot.x + plot.w, y: 306, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--mut)' }, dates.at(-1));
+      for (const s of series) {
+        let path = '', pen = 'M';
+        s.pts.forEach((v, i) => { if (v === null) { pen = 'M'; return; } path += `${pen}${X(i)},${Y(v)}`; pen = 'L'; });
+        make('path', { d: path, fill: 'none', stroke: s.color, 'stroke-width': 2 });
+      }
+      attachCrosshair(el('wrap'), svg, el('wrap').querySelector('.chart-tip'),
+        { dates, series, X, Y, plot, fmt: v => v.toLocaleString(DEChrome.language) });
+    }
+
+    DEChrome.init({ languages: ['en', 'ru'], onLanguage: render, onTheme: render });
+    fetch('./api/data')
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(body => { state = { kind: 'data', ...body }; })
+      .catch(() => { state = { kind: 'error' }; })
+      .then(render);
+  </script>
+</body>
+</html>

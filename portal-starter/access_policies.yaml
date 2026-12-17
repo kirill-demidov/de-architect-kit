@@ -1,0 +1,10 @@
+# Path -> groups that may open it. The longest matching path wins.
+# `default` covers every path without its own line. Keep it the narrowest group.
+default:
+  - tier-admin
+
+"/sample-report":
+  - tier-product
+
+"/reports":
+  - tier-money

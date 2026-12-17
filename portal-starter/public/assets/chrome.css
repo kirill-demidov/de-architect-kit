@@ -1,0 +1,50 @@
+/* Shared dashboard chrome. Dark is the default theme. */
+:root {
+  --bg: #0f1419; --panel: #1a2129; --panel2: #222c37; --line: #2c3946;
+  --txt: #e6edf3; --mut: #8b98a5; --accent: #7055e8; --on-accent: #ffffff; --link: #a99bff;
+  --ok: #2bb27c; --warn: #e0823d; --bad: #f0616a;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #f6f8fa; --panel: #ffffff; --panel2: #eef1f4; --line: #d6dde3;
+  --txt: #1a2129; --mut: #5a6672; --accent: #6a45e8; --on-accent: #ffffff; --link: #5a35d6;
+  --ok: #137a4e; --warn: #a9530f; --bad: #c42b32;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--txt);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1200px; margin: 0 auto; padding: 8px 20px 48px; }
+a { color: var(--link); }
+
+#de-chrome { display: flex; flex-wrap: wrap; gap: 4px; align-items: center;
+  justify-content: flex-end; padding: 12px; }
+.ui-btn { padding: 6px 11px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel); color: var(--txt); font-family: inherit; font-size: 12px;
+  font-weight: 600; line-height: 1; text-decoration: none; cursor: pointer; }
+.ui-btn:hover { border-color: var(--accent); }
+.ui-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ui-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent);
+  color: var(--on-accent); }
+.ui-sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
+.ui-user { color: var(--mut); font-size: 12px; max-width: 220px; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 14px 16px; }
+.muted { color: var(--mut); }
+.state-error { color: var(--bad); }
+
+.chart-wrap { position: relative; }
+.chart-wrap svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart-guide { stroke: var(--mut); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
+.chart-dot { pointer-events: none; }
+.chart-hit { fill: transparent; cursor: crosshair; }
+.chart-tip { position: absolute; display: none; z-index: 50; pointer-events: none;
+  min-width: 120px; max-width: 260px; padding: 7px 10px; font-size: 12px;
+  background: var(--panel2); color: var(--txt); border: 1px solid var(--line);
+  border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); }
+.chart-tip .th { color: var(--mut); margin-bottom: 3px; }
+.chart-tip .row { display: flex; align-items: center; gap: 6px; }
+.chart-tip .sw { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.chart-tip .vv { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }

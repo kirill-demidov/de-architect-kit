@@ -1,0 +1,8 @@
+# Demo membership. Replace GroupFile in portal_host/access.py with your directory service.
+tier-admin:
+  - admin@example.com
+tier-product:
+  - admin@example.com
+  - analyst@example.com
+tier-money:
+  - admin@example.com

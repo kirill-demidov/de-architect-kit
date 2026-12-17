@@ -1,0 +1,30 @@
+{
+  "categories": [
+    { "id": "product", "title": "Product" },
+    { "id": "finance", "title": "Finance" }
+  ],
+  "items": [
+    {
+      "slug": "sample-report",
+      "title": "Orders by store",
+      "type": "dashboard",
+      "category": "product",
+      "description": "How many orders does each store receive per day? Demo data from an in-memory database.",
+      "tags": ["orders", "stores", "sales"],
+      "author": "analyst@example.com",
+      "added_dt": "2026-01-15",
+      "module": "dashboards.sample_report.main"
+    },
+    {
+      "slug": "sample-writeup",
+      "title": "Free delivery A/B test",
+      "type": "ab_test",
+      "category": "finance",
+      "description": "Did free delivery raise net revenue per customer? Demo write-up with frozen numbers.",
+      "tags": ["experiment", "delivery"],
+      "author": "admin@example.com",
+      "added_dt": "2026-01-20",
+      "ab_verdict": "keep_baseline"
+    }
+  ]
+}

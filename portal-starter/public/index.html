@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BI portal</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/assets/chrome.css">
+  <style>
+    input { width: 100%; max-width: 420px; padding: 9px 12px; font: inherit; color: var(--txt);
+      background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+    .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+    .card h3 { margin: 0 0 6px; font-size: 16px; }
+    .card p { margin: 0 0 8px; }
+  </style>
+</head>
+<body>
+  <div id="de-chrome"></div>
+  <main>
+    <h1 data-en="Reports" data-ru="Отчёты"></h1>
+    <input id="search" type="search">
+    <p id="status" class="muted" role="status"></p>
+    <div id="catalog"></div>
+  </main>
+  <script src="/assets/chrome.js"></script>
+  <script>
+    const el = id => document.getElementById(id);
+    const node = (tag, text, className = '') => {
+      const n = document.createElement(tag); n.textContent = text; n.className = className; return n;
+    };
+    const VERDICT = {
+      adopt: { en: 'adopted', ru: 'внедрили' },
+      keep_baseline: { en: 'baseline kept', ru: 'оставили как было' },
+      no_difference: { en: 'no difference', ru: 'разницы нет' },
+    };
+    let catalog = null, failed = false;
+
+    function card(item) {
+      const box = node('article', '', 'card');
+      const title = document.createElement('h3');
+      const link = node('a', item.title);
+      link.href = item.url;
+      title.append(link);
+      const facts = [item.type, item.author, item.added_dt];
+      if (item.ab_verdict) facts.push(DEChrome.t(VERDICT[item.ab_verdict]));
+      if (item.archived_dt) facts.push(DEChrome.t({ en: 'archived', ru: 'архив' }));
+      box.append(title, node('p', item.description), node('div', facts.join(' · '), 'muted'));
+      return box;
+    }
+
+    function render() {
+      const { t } = DEChrome;
+      const label = t({ en: 'Search by title, description or tag', ru: 'Поиск по названию, описанию или тегу' });
+      el('search').placeholder = label;
+      el('search').setAttribute('aria-label', label);
+      el('catalog').replaceChildren();
+      if (failed) { el('status').textContent = t({ en: 'The catalog is unavailable.', ru: 'Каталог недоступен.' }); return; }
+      if (!catalog) { el('status').textContent = t({ en: 'Loading…', ru: 'Загрузка…' }); return; }
+      const words = el('search').value.toLowerCase().split(/\s+/).filter(Boolean);
+      const found = catalog.items.filter(item => {
+        if (!words.length) return !item.archived_dt;
+        const text = [item.title, item.description, ...item.tags].join(' ').toLowerCase();
+        return words.every(word => text.includes(word));
+      });
+      el('status').textContent = found.length
+        ? t({ en: `Reports: ${found.length}`, ru: `Отчётов: ${found.length}` })
+        : t({ en: 'Nothing found among the reports you can open.', ru: 'Среди доступных вам отчётов ничего не найдено.' });
+      for (const category of catalog.categories) {
+        const items = found.filter(item => item.category === category.id);
+        if (!items.length) continue;
+        const grid = node('div', '', 'grid');
+        grid.append(...items.map(card));
+        el('catalog').append(node('h2', category.title), grid);
+      }
+    }
+
+    el('search').addEventListener('input', render);
+    DEChrome.init({ languages: ['en', 'ru'], onLanguage: render });
+    fetch('/api/registry')
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(body => { catalog = body; })
+      .catch(() => { failed = true; })
+      .then(render);
+  </script>
+</body>
+</html>
